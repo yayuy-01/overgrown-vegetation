@@ -1046,5 +1046,10 @@
   "armor_attachment.overgrown_vegetation.slots": "Attachments %s / %s",
   "armor_attachment.overgrown_vegetation.no_belt": "Your leg armor has no Storage Belt",
   "key.categories.overgrown_vegetation": "Overgrown Vegetation",
-  "key.overgrown_vegetation.belt_pouch": "Open Belt Pouch"
+  "key.overgrown_vegetation.belt_pouch": "Open Belt Pouch",
+  "entity.overgrown_vegetation.overgrown_nexus": "Raid Beacon",
+  "item.overgrown_vegetation.overgrown_nexus_spawn_egg": "Raid Beacon Spawn Egg",
+  "event.overgrown_vegetation.raid.boss": "Raid Beacon",
+  "message.overgrown_vegetation.raid.started": "A Raid Beacon has appeared.",
+  "message.overgrown_vegetation.raid.ended": "The Raid Beacon has been destroyed."
 }

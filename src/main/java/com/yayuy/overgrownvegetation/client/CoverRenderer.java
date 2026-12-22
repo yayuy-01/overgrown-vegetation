@@ -59,7 +59,7 @@ import java.util.List;
 public final class CoverRenderer {
 
     /** 覆いを足す層。 */
-    private static final RenderType LAYER = RenderType.cutoutMipped();
+    private static final RenderType LAYER = CoverRenderTypes.DECAL;
 
     private CoverRenderer() {
     }

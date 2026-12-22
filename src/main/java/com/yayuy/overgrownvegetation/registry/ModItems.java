@@ -76,6 +76,12 @@ public final class ModItems {
             props -> new DeferredSpawnEggItem(ModEntities.BLIGHT_FERN, 0x3F5A28, 0x7B2D8C, props),
             new Item.Properties());
 
+    /** Creative/testing egg for the restored Raid Beacon. */
+    public static final DeferredItem<DeferredSpawnEggItem> OVERGROWN_NEXUS_SPAWN_EGG = ITEMS.registerItem(
+            "overgrown_nexus_spawn_egg",
+            props -> new DeferredSpawnEggItem(ModEntities.OVERGROWN_NEXUS, 0x2A3320, 0xC85A8E, props),
+            new Item.Properties());
+
     /**
      * 「巨大樹の苗木」。植えると必ず巨大樹に育つ、クリエイティブタブ限定の特別な苗木
      * ({@link ModBlocks#GIANT_OVERGROWN_SAPLING})。{@code ENCHANTMENT_GLINT_OVERRIDE} で

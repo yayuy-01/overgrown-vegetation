@@ -1046,5 +1046,10 @@
   "armor_attachment.overgrown_vegetation.slots": "付け物 %s / %s",
   "armor_attachment.overgrown_vegetation.no_belt": "脚の防具に収納付きベルトが付いていない",
   "key.categories.overgrown_vegetation": "Overgrown Vegetation",
-  "key.overgrown_vegetation.belt_pouch": "ベルトの小物入れを開く"
+  "key.overgrown_vegetation.belt_pouch": "ベルトの小物入れを開く",
+  "entity.overgrown_vegetation.overgrown_nexus": "レイドビーコン",
+  "item.overgrown_vegetation.overgrown_nexus_spawn_egg": "レイドビーコンのスポーンエッグ",
+  "event.overgrown_vegetation.raid.boss": "レイドビーコン",
+  "message.overgrown_vegetation.raid.started": "レイドビーコンが出現した。",
+  "message.overgrown_vegetation.raid.ended": "レイドビーコンが破壊された。"
 }

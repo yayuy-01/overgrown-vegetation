@@ -9,12 +9,15 @@ import com.yayuy.overgrownvegetation.director.LargeRaids;
 import com.yayuy.overgrownvegetation.director.RaidScales;
 import com.yayuy.overgrownvegetation.horde.UnitPurpose;
 import com.yayuy.overgrownvegetation.horde.VirtualHordes;
+import com.yayuy.overgrownvegetation.entity.OvergrownNexusEntity;
+import com.yayuy.overgrownvegetation.registry.ModEntities;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -22,6 +25,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -63,17 +67,21 @@ public final class FrontRaids extends SavedData {
         final RaidScales.RaidScale scale;
         final double gatherX, gatherZ;
         final double startDay;
+        final double beaconX, beaconZ;
+        @Nullable UUID beaconId;
         boolean gathering;
         double advanceDay = Double.NaN;
         int sent, dead;
 
-        Raid(long id, int baseId, RaidScales.RaidScale scale, double gatherX, double gatherZ, double startDay) {
+        Raid(long id, int baseId, RaidScales.RaidScale scale, double gatherX, double gatherZ, double startDay, double beaconX, double beaconZ) {
             this.id = id;
             this.baseId = baseId;
             this.scale = scale;
             this.gatherX = gatherX;
             this.gatherZ = gatherZ;
             this.startDay = startDay;
+            this.beaconX = beaconX;
+            this.beaconZ = beaconZ;
         }
 
         public UUID group() {
@@ -225,7 +233,11 @@ public final class FrontRaids extends SavedData {
         double gx = gather ? b.centerX() + dx / d * t.raidGatherBlocks : b.centerX();
         double gz = gather ? b.centerZ() + dz / d * t.raidGatherBlocks : b.centerZ();
         FrontRaids data = get(level.getServer());
-        Raid raid = new Raid(data.nextId++, b.id(), scale, gx, gz, day);
+        // 小さな襲撃は集結しないので、ビーコンだけを拠点へ向かう経路の少し前に置く。
+        // 中・大は既存の集結地点がそのまま襲撃の可視目標になる。
+        double beaconX = gather ? gx : b.centerX() + dx / d * 24.0D;
+        double beaconZ = gather ? gz : b.centerZ() + dz / d * 24.0D;
+        Raid raid = new Raid(data.nextId++, b.id(), scale, gx, gz, day, beaconX, beaconZ);
         raid.gathering = gather;
         long now = level.getGameTime();
         int max = t.unitMax(com.yayuy.overgrownvegetation.director.DirectorGates.phase(level));
@@ -442,6 +454,7 @@ public final class FrontRaids extends SavedData {
                 finish(level, data, memory, r, b, units, day, alive <= 0 ? "全部倒された" : "拠点を忘れた");
                 continue;
             }
+            ensureBeacon(level, data, r);
             if (r.gathering) {
                 boolean allThere = units.stream().allMatch(VirtualHordes.Swarm::arrived);
                 boolean largeWaits = r.scale == RaidScales.RaidScale.LARGE && ForestDirector.get(level).mood() == ForestDirector.Mood.LARGE_OMEN;
@@ -454,6 +467,60 @@ public final class FrontRaids extends SavedData {
                 refill(level, hordes, r, b, alive, real);
             }
             ferryIfBlocked(level, hordes, r, b, units);
+        }
+    }
+
+    /**
+     * 襲撃ごとの破壊可能な中心。プレイヤーが近くにいて、目標チャンクが既に entity-ticking の場合だけ生成する。
+     * 先読み・強制ロードは行わず、UUID は SavedData に残すので、チャンク再読み込み時に複製しない。
+     */
+    private static void ensureBeacon(ServerLevel level, FrontRaids data, Raid raid) {
+        if (raid.beaconId != null) return;
+        int x = (int) Math.floor(raid.beaconX);
+        int z = (int) Math.floor(raid.beaconZ);
+        if (!level.isPositionEntityTicking(new BlockPos(x, 64, z))) return;
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        BlockPos spawnPos = new BlockPos(x, y, z);
+        if (!level.isPositionEntityTicking(spawnPos)) return;
+        boolean playerNear = level.players().stream().anyMatch(p -> !p.isSpectator()
+                && p.distanceToSqr(raid.beaconX + 0.5D, y, raid.beaconZ + 0.5D) <= 128.0D * 128.0D);
+        if (!playerNear) return;
+        OvergrownNexusEntity beacon = new OvergrownNexusEntity(ModEntities.OVERGROWN_NEXUS.get(), level);
+        beacon.setFrontRaidId(raid.id);
+        beacon.setRaidStartGameTime(level.getGameTime());
+        beacon.moveTo(raid.beaconX + 0.5D, y, raid.beaconZ + 0.5D, level.getRandom().nextFloat() * 360.0F, 0.0F);
+        if (level.addFreshEntity(beacon)) {
+            raid.beaconId = beacon.getUUID();
+            data.setDirty();
+            for (var player : level.players()) {
+                if (!player.isSpectator()
+                        && player.distanceToSqr(beacon.getX(), beacon.getY(), beacon.getZ()) <= 160.0D * 160.0D) {
+                    player.sendSystemMessage(Component.translatable("message.overgrown_vegetation.raid.started"));
+                }
+            }
+        }
+    }
+
+    /** ビーコン破壊後に SavedData から襲撃が消えたら true。 */
+    public static boolean isRaidActive(ServerLevel level, long raidId) {
+        for (Raid r : get(level.getServer()).raids) if (r.id == raidId) return true;
+        return false;
+    }
+
+    /** ビーコン破壊: 生き残った部隊を既存の終了処理へ渡し、前線の守りへ戻す。 */
+    public static void onBeaconDestroyed(ServerLevel level, long raidId) {
+        FrontRaids data = get(level.getServer());
+        for (Raid r : new ArrayList<>(data.raids)) {
+            if (r.id != raidId) continue;
+            r.beaconId = null;
+            for (var player : level.players()) {
+                player.sendSystemMessage(Component.translatable("message.overgrown_vegetation.raid.ended"));
+            }
+            VirtualHordes hordes = VirtualHordes.get(level.getServer());
+            BaseMemory memory = BaseMemory.get(level.getServer());
+            List<VirtualHordes.Swarm> units = unitsOf(hordes, r);
+            finish(level, data, memory, r, memory.byId(r.baseId), units, BaseMemory.today(level.getServer()), "レイドビーコンを破壊");
+            return;
         }
     }
 
@@ -486,6 +553,11 @@ public final class FrontRaids extends SavedData {
     static void finish(ServerLevel level, FrontRaids data, BaseMemory memory, Raid r, @Nullable BaseMemory.Base b, List<VirtualHordes.Swarm> units,
                        double day, String why) {
         FrontTable t = DesignData.front();
+        if (r.beaconId != null) {
+            Entity beacon = level.getEntity(r.beaconId);
+            r.beaconId = null;
+            if (beacon instanceof OvergrownNexusEntity) beacon.discard();
+        }
         boolean repelled = r.sent > 0 && r.dead >= r.sent * t.raidLossRepelShare;
         if (repelled && b != null) {
             memory.addRepelled(b);
@@ -589,6 +661,9 @@ public final class FrontRaids extends SavedData {
             c.putDouble("GX", r.gatherX);
             c.putDouble("GZ", r.gatherZ);
             c.putDouble("Start", r.startDay);
+            c.putDouble("BeaconX", r.beaconX);
+            c.putDouble("BeaconZ", r.beaconZ);
+            if (r.beaconId != null) c.putUUID("BeaconUUID", r.beaconId);
             c.putBoolean("Gather", r.gathering);
             c.putDouble("Advance", r.advanceDay);
             c.putInt("Sent", r.sent);
@@ -611,7 +686,11 @@ public final class FrontRaids extends SavedData {
             } catch (IllegalArgumentException ex) {
                 scale = RaidScales.RaidScale.SMALL;
             }
-            Raid r = new Raid(c.getLong("Id"), c.getInt("Base"), scale, c.getDouble("GX"), c.getDouble("GZ"), c.getDouble("Start"));
+            double beaconX = c.contains("BeaconX") ? c.getDouble("BeaconX") : c.getDouble("GX");
+            double beaconZ = c.contains("BeaconZ") ? c.getDouble("BeaconZ") : c.getDouble("GZ");
+            Raid r = new Raid(c.getLong("Id"), c.getInt("Base"), scale, c.getDouble("GX"), c.getDouble("GZ"),
+                    c.getDouble("Start"), beaconX, beaconZ);
+            if (c.hasUUID("BeaconUUID")) r.beaconId = c.getUUID("BeaconUUID");
             r.gathering = c.getBoolean("Gather");
             r.advanceDay = c.getDouble("Advance");
             r.sent = c.getInt("Sent");

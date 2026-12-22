@@ -4,6 +4,7 @@ import com.yayuy.overgrownvegetation.data.MobStats;
 import com.yayuy.overgrownvegetation.entity.BlightFernEntity;
 import com.yayuy.overgrownvegetation.entity.FalcimnesEntity;
 import com.yayuy.overgrownvegetation.entity.HiveNodeEntity;
+import com.yayuy.overgrownvegetation.entity.OvergrownNexusEntity;
 import com.yayuy.overgrownvegetation.registry.ModEntities;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Pig;
@@ -25,6 +26,7 @@ public final class ModEvents {
         event.put(ModEntities.HIVE_NODE.get(), HiveNodeEntity.createAttributes().build());
         event.put(ModEntities.FALCIMNES.get(), FalcimnesEntity.createAttributes().build());
         event.put(ModEntities.ARBORA.get(), com.yayuy.overgrownvegetation.entity.ArboraEntity.createAttributes().build());
+        event.put(ModEntities.OVERGROWN_NEXUS.get(), OvergrownNexusEntity.createAttributes().build());
 
     }
 

@@ -5,6 +5,7 @@ import com.yayuy.overgrownvegetation.data.MobStats;
 import com.yayuy.overgrownvegetation.entity.BlightFernEntity;
 import com.yayuy.overgrownvegetation.entity.FalcimnesEntity;
 import com.yayuy.overgrownvegetation.entity.HiveNodeEntity;
+import com.yayuy.overgrownvegetation.entity.OvergrownNexusEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -106,6 +107,17 @@ public final class ModEntities {
                     .noSave()
                     .fireImmune()
                     .build("falcimnes_rift"));
+
+    /** Restored raid objective; spawned by FrontRaids rather than natural mob spawning. */
+    public static final DeferredHolder<EntityType<?>, EntityType<OvergrownNexusEntity>> OVERGROWN_NEXUS =
+            ENTITY_TYPES.register("overgrown_nexus", () -> EntityType.Builder
+                    .of(OvergrownNexusEntity::new, MobCategory.MONSTER)
+                    .sized(MobStats.width("overgrown_nexus", 3.0F), MobStats.height("overgrown_nexus", 6.5F))
+                    .spawnDimensionsScale(MobStats.spawnScale("overgrown_nexus"))
+                    .clientTrackingRange(16)
+                    .updateInterval(3)
+                    .fireImmune()
+                    .build("overgrown_nexus"));
 
     public static void register(IEventBus modBus) {
         ENTITY_TYPES.register(modBus);
